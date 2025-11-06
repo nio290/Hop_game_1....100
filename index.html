@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="fa">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>بازی هِپِ اعداد اول — کامل</title>
+  <style>
+    :root{--bg:#071427;--card:#071b2a;--accent:#06b6d4;--danger:#ef4444;--ok:#10b981;--muted:#94a3b8}
+    *{box-sizing:border-box;font-family: Vazirmatn, system-ui, -apple-system, sans-serif}
+    body{margin:0;background:linear-gradient(180deg,#041021 0%, #071427 100%);color:#e6eef6;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+    .app{width:100%;max-width:920px}
+    .card{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 8px 30px rgba(2,6,23,0.65)}
+    header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+    h1{margin:0;font-size:20px}
+    .layout{display:grid;grid-template-columns:1fr 360px;gap:14px}
+    .center{display:flex;flex-direction:column;align-items:center;gap:12px}
+    .number{font-size:72px;font-weight:800;padding:28px 44px;border-radius:12px;background:rgba(255,255,255,0.02);min-width:220px;text-align:center}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    button{background:var(--accent);border:none;padding:10px 14px;border-radius:8px;color:#042027;cursor:pointer;font-weight:700}
+    .hop{background:#f59e0b;color:#08201a}
+    .danger{background:var(--danger);color:white}
+    .muted{color:var(--muted);font-size:13px}
+    .stat{display:flex;gap:12px;align-items:center}
+    .bar{width:100%;height:10px;background:rgba(255,255,255,0.04);border-radius:6px;overflow:hidden}
+    .bar > i{display:block;height:100%;background:linear-gradient(90deg,#06b6d4,#10b981);width:100%}
+    .log{margin-top:8px;padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);font-size:13px;color:var(--muted)}
+    footer{margin-top:12px;color:var(--muted);font-size:13px}
+    #loginScreen{position:fixed;inset:0;background:rgba(0,0,0,0.82);display:flex;align-items:center;justify-content:center;z-index:60}
+    #loginBox{background:var(--card);padding:22px;border-radius:12px;width:380px;text-align:center}
+    #loginBox input{width:100%;padding:9px;margin-top:8px;border-radius:6px;border:none;background:rgba(255,255,255,0.02);color:inherit}
+    .pw-wrap{position:relative}
+    .eye{position:absolute;right:8px;top:10px;cursor:pointer;opacity:0.9;user-select:none}
+    #adminToggle{position:fixed;top:18px;right:18px;background:var(--card);border:1px solid rgba(255,255,255,0.06);padding:8px;border-radius:8px;cursor:pointer;display:none}
+    #leaderboard table,#adminPanel table{width:100%;border-collapse:collapse;color:#cbd5e1}
+    #leaderboard th,#leaderboard td,#adminPanel th,#adminPanel td{border-bottom:1px solid rgba(255,255,255,0.08);padding:6px;text-align:center}
+    #adminPanel{display:none;margin-top:12px}
+    .small{font-size:12px;color:var(--muted)}
+    @media(max-width:900px){.layout{grid-template-columns:1fr}.center{order:2}}
+  </style>
+</head>
+<body>
+  <!-- LOGIN SCREEN -->
+  <div id="loginScreen">
+    <div id="loginBox" class="card">
+      <h2 id="loginTitle">ورود به بازی</h2>
+      <input id="username" placeholder="نام کاربری" autocomplete="off" />
+      <div class="pw-wrap">
+        <input id="master" type="password" placeholder="رمز اصلی (Master Password)" autocomplete="new-password" />
+        <span id="eye" class="eye" title="نمایش/پنهان">👁️</span>
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:12px">
+        <button id="loginBtn">ورود</button>
+        <button id="adminLoginBtn">ورود مدیر</button>
+      </div>
+
+      <button id="backToUser" style="display:none;margin-top:10px;background:var(--muted);color:#041021;padding:8px 12px;border-radius:8px">🔙 بازگشت به ورود کاربر</button>
+
+      <div id="loginStatus" class="muted" style="margin-top:10px"></div>
+      <div class="muted small" style="margin-top:8px">(0.0)</div>
+    </div>
+  </div>
+
+  <!-- Admin toggle (shown after any login) -->
+  <button id="adminToggle" title="پنل مدیریتی">⚙</button>
+
+  <!-- MAIN APP -->
+  <div class="app" id="gameApp" style="display:none">
+    <header>
+      <div class="card" style="flex:1">
+        <h1>بازی هِپِ اعداد اول</h1>
+        <div class="muted">بازیکن: <span id="playerName"></span></div>
+        <div class="muted">هرگاه عددِ نمایش‌داده‌شده عدد اول بود، دکمه‌ی «هِپ!» را بزن.</div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="card center">
+        <div class="number" id="display">—</div>
+
+        <div class="stat" style="width:100%">
+          <div style="flex:1">
+            <div class="bar" aria-hidden><i id="timerFill" style="width:0%"></i></div>
+          </div>
+          <div style="min-width:120px;text-align:center">
+            <div class="muted">امتیاز</div>
+            <div id="score" style="font-weight:800;font-size:20px">0</div>
+            <div class="muted" style="margin-top:6px">بهترین: <span id="best">0</span></div>
+          </div>
+        </div>
+
+        <div class="controls" style="margin-top:8px">
+          <button id="btnStart">شروع بازی</button>
+          <button id="btnHop" class="hop">هِپ!</button>
+          <button id="btnStop" class="danger">خروج</button>
+        </div>
+
+        <div id="status" class="log">آماده — «شروع بازی» را بزن.</div>
+      </section>
+
+      <aside class="card">
+        <h3>رتبه‌بندی</h3>
+        <div id="leaderboard" class="muted">در حال آماده‌سازی...</div>
+        <div id="top5" style="margin-top:12px"></div>
+
+        <section id="adminPanel" class="card" style="margin-top:12px">
+          <h3>پنل مدیریتی</h3>
+          <div class="muted small">در این پنل می‌توانید کاربران را مشاهده و حذف کنید.</div>
+          <div id="adminContent" style="margin-top:8px"></div>
+          <div style="margin-top:8px;text-align:center"><button id="closeAdmin">بستن پنل</button></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    // ===== CONFIG (هش‌ها) =====
+    // هش SHA-256 از رمز مشترک "$&*_mnm_@pouyash.123456()"
+    const MASTER_HASH = 'b698f52daf227aef40100c7aafc0cec3c47272828649f26260611b75524833eb';
+    // هش SHA-256 رمز ادمین: "niyana.rkh#nio.123****.456_iran"
+    const ADMIN_HASH  = '9b425639f4287876bb86238e3b718c4fe27c5c5179efee354919f1e95f8a4f70';
+    // =========================
+
+    const USERS_KEY = 'hep_prime_users_v1';
+
+    let currentUser = null;
+    let adminAuthenticated = false; // اگر ادمین همین سشن احراز شد
+    let isAdminMode = false;        // وقتی فرم در حالت ورود مدیر است
+
+    function loadUsers(){ try{ return JSON.parse(localStorage.getItem(USERS_KEY)) || {}; }catch(e){ return {}; } }
+    function saveUsers(u){ localStorage.setItem(USERS_KEY, JSON.stringify(u)); }
+
+    // SHA-256 helper
+    async function sha256hex(msg){
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(msg));
+      return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    }
+
+    // UI elements
+    const loginScreen = document.getElementById('loginScreen');
+    const loginTitle = document.getElementById('loginTitle');
+    const usernameInp = document.getElementById('username');
+    const masterInp = document.getElementById('master');
+    const eye = document.getElementById('eye');
+    const loginBtn = document.getElementById('loginBtn');
+    const adminLoginBtn = document.getElementById('adminLoginBtn');
+    const backToUserBtn = document.getElementById('backToUser');
+    const loginStatus = document.getElementById('loginStatus');
+    const adminToggle = document.getElementById('adminToggle');
+
+    const gameApp = document.getElementById('gameApp');
+    const playerNameEl = document.getElementById('playerName');
+    const leaderboardEl = document.getElementById('leaderboard');
+    const top5El = document.getElementById('top5');
+    const adminPanel = document.getElementById('adminPanel');
+    const adminContent = document.getElementById('adminContent');
+    const closeAdminBtn = document.getElementById('closeAdmin');
+
+    // toggle password visibility
+    eye.addEventListener('click', ()=>{
+      if(masterInp.type === 'password'){ masterInp.type = 'text'; eye.textContent = '🙈'; }
+      else { masterInp.type = 'password'; eye.textContent = '👁️'; }
+    });
+
+    // switch to admin-login mode (shows back button)
+    adminLoginBtn.addEventListener('click', ()=>{
+      isAdminMode = true;
+      loginTitle.textContent = 'ورود به عنوان مدیر';
+      masterInp.placeholder = 'رمز مدیر را وارد کنید';
+      loginStatus.textContent = 'در حالت مدیر — رمز مدیر را وارد کنید.';
+      backToUserBtn.style.display = 'block';
+    });
+
+    // back to user login mode
+    backToUserBtn.addEventListener('click', ()=>{
+      isAdminMode = false;
+      loginTitle.textContent = 'ورود به بازی';
+      masterInp.placeholder = 'رمز اصلی (Master Password)';
+      loginStatus.textContent = '';
+      backToUserBtn.style.display = 'none';
+    });
+
+    // main login button
+    loginBtn.addEventListener('click', async ()=>{
+      loginStatus.textContent = '';
+      const u = usernameInp.value.trim();
+      const p = masterInp.value;
+      if(!p || (!u && !isAdminMode)){ loginStatus.textContent = 'نام و رمز را وارد کنید.'; return; }
+      const h = await sha256hex(p);
+      if(isAdminMode){
+        // admin login flow via form
+        if(h !== ADMIN_HASH){ loginStatus.textContent = 'رمز ادمین اشتباه است.'; return; }
+        adminAuthenticated = true;
+        currentUser = 'admin';
+        playerNameEl.textContent = 'admin';
+        hideLoginShowApp();
+        // show admin UI
+        adminToggle.style.display = 'block';
+        showAdminPanel();
+        // reset login form visuals
+        resetLoginVisuals();
+        return;
+      }
+
+      // normal player login
+      if(h !== MASTER_HASH){ loginStatus.textContent = 'رمز اشتباه است — اجازه ورود ندارید.'; return; }
+      const users = loadUsers(); if(!users[u]) users[u] = { best: 0 }; saveUsers(users);
+      currentUser = u;
+      playerNameEl.textContent = u;
+      hideLoginShowApp();
+      adminToggle.style.display = 'block';
+      renderLeaderboard();
+      renderTop5();
+      resetLoginVisuals();
+    });
+
+    // adminToggle click: if already authenticated show panel, else prompt for admin pass
+    adminToggle.addEventListener('click', async ()=>{
+      if(adminAuthenticated){ showAdminPanel(); return; }
+      const pass = prompt('رمز ادمین را وارد کنید:');
+      if(pass === null) return;
+      const h = await sha256hex(pass);
+      if(h !== ADMIN_HASH){ alert('رمز ادمین اشتباه است.'); return; }
+      adminAuthenticated = true;
+      showAdminPanel();
+    });
+
+    function resetLoginVisuals(){
+      isAdminMode = false;
+      loginTitle.textContent = 'ورود به بازی';
+      masterInp.placeholder = 'رمز اصلی (Master Password)';
+      loginStatus.textContent = '';
+      backToUserBtn.style.display = 'none';
+      usernameInp.value = '';
+      masterInp.value = '';
+      masterInp.type = 'password';
+      eye.textContent = '👁️';
+    }
+
+    function hideLoginShowApp(){
+      loginScreen.style.display = 'none';
+      gameApp.style.display = 'block';
+      renderLeaderboard();
+      renderTop5();
+      document.getElementById('score').textContent = 0;
+      document.getElementById('best').textContent = loadUsers()[currentUser]?.best ?? 0;
+    }
+
+    // ===== Leaderboard / Top5 / Admin functions =====
+    function renderLeaderboard(){
+      const users = loadUsers();
+      const arr = Object.entries(users).map(([name,data]) => ({ name, score: data.best || 0 }));
+      arr.sort((a,b)=>b.score-a.score);
+      let html = '<table><tr><th>ردیف</th><th>نام</th><th>بهترین امتیاز</th></tr>';
+      arr.forEach((x,i)=> html += `<tr><td>${i+1}</td><td>${x.name}</td><td>${x.score}</td></tr>`);
+      html += '</table>';
+      leaderboardEl.innerHTML = html;
+    }
+
+    function renderTop5(){
+      const users = loadUsers();
+      const arr = Object.entries(users).map(([name,data]) => ({ name, score: data.best || 0 }));
+      arr.sort((a,b)=>b.score-a.score);
+      const top = arr.slice(0,5);
+      let html = '<h4>5 رکورد برتر</h4><ol>';
+      top.forEach(x => html += `<li>${x.name} — ${x.score}</li>`);
+      html += '</ol>';
+      top5El.innerHTML = html;
+    }
+
+    function showAdminPanel(){
+      adminPanel.style.display = 'block';
+      renderAdminContent();
+      adminToggle.style.display = 'block';
+    }
+    closeAdminBtn.addEventListener('click', ()=>{ adminPanel.style.display = 'none'; });
+
+    function renderAdminContent(){
+      const users = loadUsers();
+      const entries = Object.entries(users);
+      if(entries.length === 0){ adminContent.innerHTML = '<div class="muted">هیچ کاربری وجود ندارد.</div>'; return; }
+      let html = '<table><tr><th>نام</th><th>بهترین امتیاز</th><th>اقدامات</th></tr>';
+      entries.forEach(([name,data])=>{
+        html += `<tr><td>${name}</td><td>${data.best||0}</td><td><button data-user="${name}" class="delBtn">حذف</button></td></tr>`;
+      });
+      html += '</table>';
+      adminContent.innerHTML = html;
+      adminContent.querySelectorAll('.delBtn').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+          const u = btn.getAttribute('data-user');
+          if(!confirm('آیا از حذف کاربر "'+u+'" مطمئنی؟')) return;
+          const users = loadUsers(); delete users[u]; saveUsers(users);
+          renderAdminContent(); renderLeaderboard(); renderTop5();
+        });
+      });
+    }
+
+    // ===== Game logic (stable) =====
+    function sieve(max){
+      const isP = Array(max+1).fill(true);
+      isP[0]=isP[1]=false;
+      for(let p=2;p*p<=max;p++) if(isP[p]) for(let m=p*p;m<=max;m+=p) isP[m]=false;
+      return isP;
+    }
+    const MAX = 100;
+    const isPrime = sieve(MAX);
+
+    const display = document.getElementById('display');
+    const status = document.getElementById('status');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const timerFill = document.getElementById('timerFill');
+
+    let running = false;
+    let inCountdown = false;
+    let currentNumber = null;
+    let expectPrime = false;
+    let roundTime = 1600;
+    let score = 0;
+    let roundId = 0;
+
+    function pickNumber(){ return Math.floor(Math.random()*MAX)+1; }
+
+    function showNumber(n){
+      roundId++;
+      currentNumber = n;
+      display.textContent = n;
+      expectPrime = !!isPrime[n];
+      timerFill.style.width = '100%';
+      status.textContent = 'عدد نمایش داده شد.';
+    }
+
+    function gameOver(reason){
+      running = false;
+      inCountdown = false;
+      currentNumber = null;
+      display.textContent = '💥';
+      status.textContent = 'باخت — ' + reason + ' — امتیاز نهایی: ' + score;
+      saveBestForCurrentUser();
+      timerFill.style.width = '0%';
+    }
+
+    function nextRound(){
+      const n = pickNumber();
+      showNumber(n);
+      const thisRound = roundId;
+      const start = performance.now();
+      const duration = roundTime;
+      function tick(){
+        if(!running || thisRound !== roundId) return;
+        const elapsed = performance.now() - start;
+        let pct = Math.max(0, 1 - elapsed/duration) * 100;
+        timerFill.style.width = pct + '%';
+        if(elapsed >= duration){
+          if(thisRound !== roundId) return;
+          if(expectPrime){
+            gameOver('عدد اول را از دست دادی');
+          } else {
+            scoreEl.textContent = score;
+            setTimeout(()=>{ if(running && thisRound === roundId) nextRound(); }, 300);
+          }
+          return;
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function startGame(){
+      if(running) return;
+      inCountdown = true;
+      running = true;
+      score = 0; scoreEl.textContent = score;
+      status.textContent = 'شروع! آماده باش...';
+      let c = 3; status.textContent = 'شروع در ' + c + '...';
+      const countdown = setInterval(()=>{
+        c--; if(c>0) status.textContent = 'شروع در ' + c + '...';
+        else { clearInterval(countdown); inCountdown = false; status.textContent = 'بزن بریم!'; nextRound(); }
+      }, 600);
+    }
+
+    function stopGame(){
+      running = false; inCountdown = false; roundId++; timerFill.style.width = '0%'; status.textContent = 'توقف شد.'; display.textContent = '—'; currentNumber = null;
+    }
+
+    function hopAction(){
+      if(!running) return;
+      if(inCountdown){ status.textContent = 'در حال شمارش معکوس — صبر کن.'; return; }
+      if(currentNumber === null){ status.textContent = 'عدد نمایش‌داده‌نشده — صبر کن.'; return; }
+      const activeRound = roundId;
+      if(!expectPrime){ gameOver('به عدد غیراول پریدی'); return; }
+      score++; scoreEl.textContent = score;
+      status.textContent = 'آفرین! صحیح بود.';
+      roundId++;
+      currentNumber = null;
+      setTimeout(()=>{ if(running && roundId === activeRound+1) nextRound(); }, 300);
+    }
+
+    document.getElementById('btnStart').addEventListener('click', startGame);
+    document.getElementById('btnStop').addEventListener('click', stopGame);
+    document.getElementById('btnHop').addEventListener('click', hopAction);
+    window.addEventListener('keydown',(e)=>{ if(e.code === 'Space'){ e.preventDefault(); hopAction(); } });
+
+    // ===== Best score per user (localStorage) =====
+    function saveBestForCurrentUser(){
+      if(!currentUser || currentUser === 'admin') return;
+      const users = loadUsers();
+      if(!users[currentUser]) users[currentUser] = { best: 0 };
+      if(score > (users[currentUser].best || 0)) users[currentUser].best = score;
+      saveUsers(users);
+      renderLeaderboard();
+      renderTop5();
+      bestEl.textContent = users[currentUser].best || 0;
+    }
+
+    // show login initially
+    showLogin();
+
+    // helper show/hide
+    function showLogin(){ loginScreen.style.display = 'flex'; gameApp.style.display = 'none'; }
+  </script>
+</body>
+</html>
